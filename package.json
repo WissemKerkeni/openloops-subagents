@@ -1,0 +1,74 @@
+{
+  "name": "openloops-subagents",
+  "version": "0.1.0",
+  "description": "Sub-agent orchestration for openloops: let an agent delegate tasks to specialist agents, each with its own tools, model and chat, scoped to the same user",
+  "license": "Apache-2.0",
+  "author": "Wissem Kerkeni",
+  "homepage": "https://github.com/WissemKerkeni/openloops-subagents#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WissemKerkeni/openloops-subagents.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WissemKerkeni/openloops-subagents/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run test/unit",
+    "test:integration": "vitest run test/integration",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "nanosaas": "^0.16.0",
+    "openloops": "^0.33.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "mongodb-memory-server": "^12.0.0",
+    "nanosaas": "^0.16.0",
+    "openloops": "^0.33.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "keywords": [
+    "openloops",
+    "ai-agents",
+    "sub-agents",
+    "subagents",
+    "multi-agent",
+    "agent-orchestration",
+    "delegation",
+    "agent-harness",
+    "llm",
+    "typescript"
+  ]
+}

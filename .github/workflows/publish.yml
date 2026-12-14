@@ -1,0 +1,51 @@
+name: Publish
+
+# Publishes to npm with provenance when a tag like v0.1.0 is pushed.
+# npm signs where the package was built: this repository, this workflow and this commit.
+on:
+    push:
+        tags:
+            - 'v*'
+
+permissions:
+    contents: read
+    id-token: write # needed for the provenance statement and for npm trusted publishing
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        environment: npm
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org
+                  cache: npm
+            - name: Check that the tag matches package.json
+              run: |
+                  version="$(node -p "require('./package.json').version")"
+                  if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+                      echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+                      exit 1
+                  fi
+            - name: Cache the MongoDB binary of the tests
+              uses: actions/cache@v4
+              with:
+                  path: ~/.cache/mongodb-binaries
+                  key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+            - run: npm ci
+            - run: npm run typecheck
+            - run: npm test
+            - run: npm run build
+            - name: Publish
+              # With npm trusted publishing configured for this repository, no token is needed.
+              # Otherwise, add an npm automation token as the NPM_TOKEN secret of the "npm" environment.
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+              run: |
+                  if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+                      npm publish --provenance --access public --tag next
+                  else
+                      npm publish --provenance --access public
+                  fi
