@@ -17,5 +17,5 @@
     "forceConsistentCasingInFileNames": true,
     "rootDir": "."
   },
-  "include": ["src", "test", "examples", "*.config.ts"]
+  "include": ["src", "test", "examples", "demo"]
 }

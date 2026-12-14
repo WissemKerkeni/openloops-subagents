@@ -11,6 +11,12 @@ permissions:
 jobs:
     test:
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                # The oldest and the newest openloops that the peer dependency accepts.
+                openloops: ['0.33.1', '0.34.1']
+        name: test (openloops ${{ matrix.openloops }})
         steps:
             - uses: actions/checkout@v4
             - uses: actions/setup-node@v4
@@ -23,6 +29,8 @@ jobs:
                   path: ~/.cache/mongodb-binaries
                   key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
             - run: npm ci
+            - name: Use openloops ${{ matrix.openloops }}
+              run: npm install --no-save openloops@${{ matrix.openloops }}
             - run: npm run typecheck
             - run: npm test
             - run: npm run build

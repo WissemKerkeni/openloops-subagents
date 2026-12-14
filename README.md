@@ -40,7 +40,7 @@ await agent.run({ input: { message: 'Compare the Pro plans of our two competitor
 npm install openloops-subagents openloops nanosaas
 ```
 
-`openloops` (0.33 or newer) and `nanosaas` are peer dependencies, so the package uses the copies your backend already has. Node 24 or newer, like openloops.
+`openloops` (0.33 or 0.34, both tested in CI) and `nanosaas` are peer dependencies, so the package uses the copies your backend already has. Node 24 or newer, like openloops.
 
 ## How it works
 
@@ -158,7 +158,7 @@ npm run build
 
 | openloops-subagents | openloops | Node |
 | --- | --- | --- |
-| 0.1 | 0.33 or newer | 24 or newer |
+| 0.1 | 0.33 and 0.34 | 24 or newer |
 
 ## License
 

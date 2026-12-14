@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openloops-subagents demo</title>
+<style>
+  :root { --bg: #f6f5f1; --card: #fff; --line: #e3e1da; --text: #23221f; --muted: #6d6b64; --accent: #534ab7; --accent-bg: #eeedfe; --ok: #0f6e56; --ok-bg: #e1f5ee; --warn: #854f0b; --warn-bg: #faeeda; --bad: #a32d2d; --bad-bg: #fcebeb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header button { margin-left: auto; }
+  main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  #messages { min-height: 320px; max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+  .msg { padding: 10px 12px; border-radius: 10px; max-width: 88%; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+  .msg.assistant { align-self: flex-start; background: #f1efe8; }
+  .msg.harness { align-self: flex-start; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+  .msg.hidden { opacity: .6; font-size: 13px; }
+  .empty { color: var(--muted); text-align: center; margin: auto; font-size: 14px; }
+  .composer { display: flex; gap: 8px; margin-top: 12px; }
+  textarea { flex: 1; resize: vertical; min-height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { color: var(--bad); border-color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  .scenarios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .scenarios button { font-size: 13px; padding: 5px 10px; background: var(--accent-bg); color: var(--accent); border-color: transparent; }
+  #activity { color: var(--muted); font-size: 13px; min-height: 20px; margin-top: 8px; }
+  .delegation { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .delegation .top { display: flex; align-items: center; gap: 8px; }
+  .delegation .name { font-weight: 600; }
+  .delegation .task { color: var(--muted); font-size: 13px; margin: 6px 0; }
+  .delegation .answer { font-size: 13px; white-space: pre-wrap; background: #f8f7f3; padding: 8px; border-radius: 6px; }
+  .delegation .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+  .badge.running { background: var(--accent-bg); color: var(--accent); }
+  .badge.completed { background: var(--ok-bg); color: var(--ok); }
+  .badge.needs_user, .badge.timed_out, .badge.stopped { background: var(--warn-bg); color: var(--warn); }
+  .badge.failed { background: var(--bad-bg); color: var(--bad); }
+  .child { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .child .msg { max-width: 100%; font-size: 13px; }
+  .child-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .child-actions input { flex: 1; min-width: 160px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  .refunded { color: var(--ok); font-weight: 600; }
+  .stack { display: flex; flex-direction: column; gap: 20px; }
+  .pending { border: 1px solid var(--warn); background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 14px; }
+  .pending .q { color: var(--text); background: #fff; border-radius: 6px; padding: 8px; margin: 8px 0; white-space: pre-wrap; font-size: 13px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>ShopDesk</h1>
+  <span class="sub">A support agent that delegates to researcher, writer and billing</span>
+  <button id="new-chat">New conversation</button>
+</header>
+<main>
+  <section class="panel">
+    <h2>Main chat</h2>
+    <div id="messages"><div class="empty">Pick a scenario below or write a message.</div></div>
+    <div id="pending"></div>
+    <div id="activity"></div>
+    <div class="composer">
+      <textarea id="input" placeholder="Message the support agent..."></textarea>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button id="send" class="primary">Send</button>
+        <button id="stop" class="danger" disabled>Stop</button>
+      </div>
+    </div>
+    <div class="scenarios">
+      <button data-text="What is the latest version of the openloops package on npm, and when was it published? Then write it as a short friendly note for a customer.">1. Research, then write</button>
+      <button data-text="The customer Karim says his office chair arrived damaged. Please refund his order.">2. Refund (needs confirmation)</button>
+      <button data-text="Read the npm pages of openloops and of nanosaas, compare their latest versions and licenses, and write a detailed customer report about both.">3. Long task (try Stop)</button>
+      <button data-text="Hi! What can you help me with?">4. No delegation</button>
+    </div>
+  </section>
+  <div class="stack">
+    <section class="panel">
+      <h2>Delegations</h2>
+      <div id="delegations"><div class="empty">No delegation yet.</div></div>
+    </section>
+    <section class="panel">
+      <h2>Orders (fake shop database)</h2>
+      <table><thead><tr><th>Id</th><th>Customer</th><th>Item</th><th>EUR</th><th>Status</th></tr></thead><tbody id="orders"></tbody></table>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+let chatId = null
+let busy = false
+let lastError = ''
+let stopRequested = false
+let poller = null
+const openChildren = new Set()
+
+async function api (method, path, body) {
+  const res = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.error || res.statusText)
+  return data
+}
+
+function escapeHtml (text) {
+  return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+
+function renderMessages (target, messages, emptyText) {
+  if (!messages?.length) { target.innerHTML = `<div class="empty">${emptyText}</div>`; return }
+  target.innerHTML = messages.map(m => {
+    const kind = m.source === 'harness' ? 'harness' : m.role
+    return `<div class="msg ${kind} ${m.hidden ? 'hidden' : ''}">${escapeHtml(m.content)}</div>`
+  }).join('')
+  target.scrollTop = target.scrollHeight
+}
+
+function renderPending (items) {
+  const waiting = items.filter(d => d.status === 'needs_user')
+  $('pending').innerHTML = waiting.map(d => `
+    <div class="pending">
+      <b>${escapeHtml(d.agent)}</b> is waiting for you. Your answer goes to its own chat, so it never passes through the main agent.
+      <div class="q">${escapeHtml(d.answer || 'It needs your answer.')}</div>
+      <div class="child-actions">
+        <button class="primary" data-reply="${d.chatId}" data-agent="${d.agent}" data-text="Yes, I confirm.">Yes, confirm</button>
+        <button data-reply="${d.chatId}" data-agent="${d.agent}" data-text="No, cancel it.">No, cancel</button>
+      </div>
+    </div>`).join('')
+}
+
+function renderDelegations (items) {
+  renderPending(items)
+  const box = $('delegations')
+  if (!items.length) { box.innerHTML = '<div class="empty">No delegation yet.</div>'; return }
+  box.innerHTML = items.map(d => `
+    <div class="delegation" data-chat="${d.chatId}" data-agent="${d.agent}">
+      <div class="top">
+        <span class="name">${escapeHtml(d.agent)}</span>
+        <span class="badge ${d.status}">${d.status.replace('_', ' ')}</span>
+        <span class="meta">${d.durationMs != null ? (d.durationMs / 1000).toFixed(1) + ' s' : 'working...'}</span>
+      </div>
+      <div class="task">${escapeHtml(d.task)}</div>
+      ${d.answer ? `<div class="answer">${escapeHtml(d.answer)}</div>` : ''}
+      ${d.error ? `<div class="answer" style="color:var(--bad)">${escapeHtml(d.error)}</div>` : ''}
+      <div class="child-actions"><button data-open="${d.chatId}">${openChildren.has(d.chatId) ? 'Hide' : 'Open'} its chat</button></div>
+      ${openChildren.has(d.chatId) ? `<div class="child" id="child-${d.chatId}">Loading...</div>` : ''}
+    </div>`).join('')
+  openChildren.forEach(id => loadChild(id))
+}
+
+async function loadChild (childId) {
+  const target = document.getElementById('child-' + childId)
+  if (!target) return
+  const { chat } = await api('GET', `/api/chats/${childId}`)
+  const waiting = chat.status === 'awaiting_user_confirmation' || chat.status === 'awaiting_user_input'
+  target.innerHTML = `<div class="task">Chat ${chat.id} - status: ${chat.status}</div><div class="child-messages"></div>
+    ${waiting ? `<div class="child-actions">
+      <button class="primary" data-reply="${childId}" data-text="Yes, I confirm.">Yes, confirm</button>
+      <button data-reply="${childId}" data-text="No, cancel it.">No, cancel</button>
+      <input placeholder="Or answer in your words" data-free="${childId}">
+      <button data-reply="${childId}">Send</button>
+    </div>` : ''}`
+  renderMessages(target.querySelector('.child-messages'), chat.messages, 'No messages')
+}
+
+async function refresh () {
+  if (!chatId) return
+  const { chat, delegations } = await api('GET', `/api/chats/${chatId}`)
+  renderDelegations(delegations)
+  $('activity').textContent = busy ? (chat.activity ? `Working: ${chat.activity}` : 'Working...') : lastError
+  if (!busy) renderMessages($('messages'), chat.messages, 'Pick a scenario below or write a message.')
+  loadOrders()
+}
+
+async function loadOrders () {
+  const { orders } = await api('GET', '/api/orders')
+  $('orders').innerHTML = orders.map(o => `<tr><td>${o.id}</td><td>${o.customer}</td><td>${o.item}</td><td>${o.amount}</td><td class="${o.status.startsWith('refunded') ? 'refunded' : ''}">${escapeHtml(o.status)}</td></tr>`).join('')
+}
+
+async function newChat () {
+  const { id } = await api('POST', '/api/chats')
+  chatId = id
+  lastError = ''
+  openChildren.clear()
+  renderMessages($('messages'), [], 'Pick a scenario below or write a message.')
+  renderDelegations([])
+  $('activity').textContent = ''
+  loadOrders()
+}
+
+function setBusy (value) {
+  busy = value
+  $('send').disabled = value
+  $('stop').disabled = !value
+  $('input').disabled = value
+  if (value) poller = setInterval(() => refresh().catch(() => {}), 1000)
+  else { clearInterval(poller); poller = null }
+}
+
+async function send (text) {
+  const message = (text ?? $('input').value).trim()
+  if (!message || busy) return
+  if (!chatId) await newChat()
+  $('input').value = ''
+  const current = [...document.querySelectorAll('#messages .msg')].map(el => ({ role: el.classList.contains('user') ? 'user' : 'assistant', content: el.textContent }))
+  renderMessages($('messages'), [...current, { role: 'user', content: message }], '')
+  lastError = ''
+  stopRequested = false
+  setBusy(true)
+  try {
+    const { error } = await api('POST', `/api/chats/${chatId}/messages`, { message })
+    if (error) lastError = 'Error: ' + error
+  } catch (e) {
+    lastError = 'Error: ' + e.message
+  } finally {
+    if (stopRequested && !lastError) lastError = 'Stopped by you. The main agent gave no answer; a specialist that was still running is stopped too.'
+    setBusy(false)
+    await refresh()
+  }
+}
+
+async function replyToChild (childId, text, agent) {
+  const target = document.getElementById('child-' + childId)
+  if (target) target.insertAdjacentHTML('beforeend', '<div class="task">The specialist is working...</div>')
+  $('pending').querySelectorAll('button').forEach(b => { b.disabled = true })
+  $('activity').textContent = `${agent} is working on your answer...`
+  await api('POST', `/api/chats/${childId}/messages`, { message: text, specialist: agent })
+  $('activity').textContent = ''
+  await refresh()
+}
+
+document.addEventListener('click', event => {
+  const el = event.target.closest('button')
+  if (!el) return
+  if (el.dataset.text && !el.dataset.reply) return send(el.dataset.text)
+  if (el.dataset.open) {
+    openChildren.has(el.dataset.open) ? openChildren.delete(el.dataset.open) : openChildren.add(el.dataset.open)
+    return refresh()
+  }
+  if (el.dataset.reply) {
+    const free = document.querySelector(`[data-free="${el.dataset.reply}"]`)
+    const text = el.dataset.text || free?.value?.trim()
+    const agent = el.dataset.agent || document.querySelector(`.delegation[data-chat="${el.dataset.reply}"]`)?.dataset.agent
+    if (text) replyToChild(el.dataset.reply, text, agent).catch(e => alert(e.message))
+  }
+})
+$('send').onclick = () => send()
+$('stop').onclick = () => { if (!chatId) return; stopRequested = true; $('stop').disabled = true; api('POST', `/api/chats/${chatId}/stop`) }
+$('new-chat').onclick = () => newChat()
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } })
+loadOrders().catch(() => {})
+</script>
+</body>
+</html>

@@ -9,18 +9,17 @@ on:
 
 permissions:
     contents: read
-    id-token: write # needed for the provenance statement and for npm trusted publishing
 
 jobs:
-    publish:
+    # The tests run in a job of their own, without the permission to publish,
+    # so only the publish step below can ever publish.
+    test:
         runs-on: ubuntu-latest
-        environment: npm
         steps:
             - uses: actions/checkout@v4
             - uses: actions/setup-node@v4
               with:
                   node-version: 24
-                  registry-url: https://registry.npmjs.org
                   cache: npm
             - name: Check that the tag matches package.json
               run: |
@@ -37,6 +36,22 @@ jobs:
             - run: npm ci
             - run: npm run typecheck
             - run: npm test
+
+    publish:
+        needs: test
+        runs-on: ubuntu-latest
+        environment: npm
+        permissions:
+            contents: read
+            id-token: write # for the provenance statement and for npm trusted publishing
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org
+                  cache: npm
+            - run: npm ci --ignore-scripts
             - run: npm run build
             - name: Publish
               # With npm trusted publishing configured for this repository, no token is needed.
@@ -45,7 +60,7 @@ jobs:
                   NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
               run: |
                   if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-                      npm publish --provenance --access public --tag next
+                      npm publish --provenance --access public --ignore-scripts --tag next
                   else
-                      npm publish --provenance --access public
+                      npm publish --provenance --access public --ignore-scripts
                   fi
